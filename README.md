@@ -26,37 +26,28 @@
 
 ```mermaid
 flowchart TB
-    subgraph Operator["Operator & Benchmark Plane (Context: k3d-autosre)"]
-        LabCLI["Lab CLI (up / reset / check / doctor)"]
-        Bench["Seeded Harness, 8 Fault Injectors & External SLO Grader"]
-        Report["Scripted Reporter (95% Wilson CIs, Median/IQR, SHA-256 Manifest Audit)"]
+    subgraph Operator["Operator & Benchmark Plane (k3d-autosre)"]
+        LabCLI["Lab CLI (up / reset / check)"]
+        Bench["Harness, SLO Grader & Reporter"]
     end
 
-    subgraph Cluster["Local Kubernetes Lab (k3d / k3s v1.35) — Namespace: shop"]
-        Ingress["Traefik Ingress (:8081)"]
-        Loadgen["Synthetic Traffic (5 req/s, hidden from agents)"]
-        Shop["FastAPI Microservices (orders, inventory, payments)"]
-        Data["Redis (Deployment) & PostgreSQL (StatefulSet, agent read-only)"]
-
-        Ingress --> Shop
-        Loadgen --> Shop
-        Shop --> Data
+    subgraph Cluster["Kubernetes Lab (k3d) — Namespace: shop"]
+        Ingress["Traefik Ingress"] --> Shop["FastAPI Shop (orders, inventory, payments)"]
+        Loadgen["Loadgen (5 req/s, hidden)"] --> Shop
+        Shop --> Data["Redis & PostgreSQL (read-only)"]
     end
 
     subgraph AgentPlane["Least-Privilege Agent Plane (SA: autosre-agent)"]
-        Agents["A0 (Single Loop) | B0 (6-Node LangGraph StateGraph) | Baselines (N0–N3)"]
-        LLM["Shared LLM Adapter (glm-5.3-flash, max_retries=0, Budget 20/20/300s)"]
-        Toolbox["12-Tool Safety Plane (Bounds → resourceVersion JSON Patch → Dry-Run → Rollout Wait → Journal)"]
-
+        Agents["A0 (ReAct Loop) / B0 (LangGraph) / Baselines"]
+        LLM["Shared LLM Client & Budget"]
+        Toolbox["12-Tool Safety Plane (RBAC, Dry-Run, Journal)"]
         Agents <--> LLM
         Agents <--> Toolbox
     end
 
     LabCLI --> Cluster
-    Bench --> Cluster
-    Loadgen -.->|"60–90 s settling SLO stats (operator proxy only)"| Bench
-    Bench --> Report
-    Toolbox -->|"Ephemeral in-memory TokenRequest (namespace: shop)"| Cluster
+    Bench -->|"Inject faults & grade SLO"| Cluster
+    Toolbox -->|"Ephemeral TokenRequest (shop)"| Cluster
 ```
 
 ---
