@@ -27,8 +27,19 @@
 ```mermaid
 flowchart TB
     subgraph Operator["Operator & Benchmark Plane (k3d-autosre)"]
-        LabCLI["Lab CLI (up / reset / check)"]
-        Bench["Harness, SLO Grader & Reporter"]
+        CLI["autosre CLI (Operator Context)"]
+        Lab["Lab Setup & Reset"]
+        Bench["Harness, Grader & Report"]
+        CLI --> Lab
+        CLI --> Bench
+    end
+
+    subgraph AgentPlane["Least-Privilege Agent Plane (SA: autosre-agent)"]
+        Agents["A0 Loop / B0 LangGraph / Baselines"]
+        LLM["Shared LLM & Budget"]
+        Toolbox["12-Tool Safety Plane"]
+        Agents <--> LLM
+        Agents <--> Toolbox
     end
 
     subgraph Cluster["Kubernetes Lab (k3d) — Namespace: shop"]
@@ -37,17 +48,9 @@ flowchart TB
         Shop --> Data["Redis & PostgreSQL (read-only)"]
     end
 
-    subgraph AgentPlane["Least-Privilege Agent Plane (SA: autosre-agent)"]
-        Agents["A0 (ReAct Loop) / B0 (LangGraph) / Baselines"]
-        LLM["Shared LLM Client & Budget"]
-        Toolbox["12-Tool Safety Plane (RBAC, Dry-Run, Journal)"]
-        Agents <--> LLM
-        Agents <--> Toolbox
-    end
-
-    LabCLI --> Cluster
+    Lab -->|"up / reset / check"| Cluster
     Bench -->|"Inject faults & grade SLO"| Cluster
-    Toolbox -->|"Ephemeral TokenRequest (shop)"| Cluster
+    Toolbox -->|"TokenRequest RBAC (shop)"| Cluster
 ```
 
 ---
